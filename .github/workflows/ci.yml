@@ -1,0 +1,37 @@
+name: Verify retail analyst
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install locked Python dependencies
+        run: |
+          python -m pip install uv==0.13.9
+          uv sync --frozen
+      - name: Check formatting and behavior
+        run: |
+          uv run --frozen ruff check
+          uv run --frozen ruff format --check
+          uv run --frozen pytest -q
+      - name: Build and start the application
+        run: |
+          docker build -t luma:test .
+          docker run -d --name luma -p 127.0.0.1:3000:3000 luma:test
+          curl --retry 15 --retry-delay 2 --retry-all-errors --fail http://127.0.0.1:3000/api/health
+      - name: Exercise dashboard and exports
+        run: |
+          uv run --with playwright playwright install --with-deps chromium
+          uv run --with playwright python scripts/browser_smoke.py
+      - name: Read container logs on failure
+        if: failure()
+        run: docker logs luma || true
