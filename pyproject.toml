@@ -1,0 +1,17 @@
+[project]
+name = "autonomous-ai-data-analyst"
+version = "0.1.0"
+description = "An inspectable retail analyst for the UCI Online Retail dataset"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+  "duckdb>=1.4,<2",
+  "fastapi>=0.120,<1",
+  "uvicorn>=0.35,<1",
+  "scikit-learn>=1.7,<2",
+]
+[dependency-groups]
+dev = ["pytest>=8,<10", "httpx2>=2,<3", "ruff>=0.13,<1", "openpyxl>=3.1.5,<4"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
