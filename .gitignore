@@ -10,3 +10,5 @@ web/dist/
 *.zip
 *.log
 .DS_Store
+
+web/dist-site/

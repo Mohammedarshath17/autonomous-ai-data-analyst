@@ -1,7 +1,7 @@
 [project]
 name = "autonomous-ai-data-analyst"
-version = "0.1.0"
-description = "An inspectable retail analyst for the UCI Online Retail dataset"
+version = "1.0.0"
+description = "An inspectable retail analyst for the Indian e-commerce sample"
 requires-python = ">=3.12,<3.14"
 dependencies = [
   "duckdb>=1.4,<2",

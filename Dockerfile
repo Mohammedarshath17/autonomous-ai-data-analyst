@@ -3,6 +3,7 @@ WORKDIR /web
 COPY web/package*.json ./
 RUN npm ci
 COPY web/ ./
+COPY data/ /data/
 RUN npm run build
 
 FROM python:3.12-slim-bookworm

@@ -6,7 +6,7 @@ from hashlib import sha256
 import pytest
 from fastapi.testclient import TestClient
 
-from analyst.engine import COUNTRIES, SOURCE, analyze
+from analyst.engine import SOURCE, STATES, analyze
 from analyst.main import app
 from analyst.planner import Plan, Unsupported, plan_question
 
@@ -18,34 +18,34 @@ client = TestClient(app)
     [
         ("What were our monthly gross sales?", Plan("sales", "month")),
         (
-            "How much revenue did we generate in France?",
-            Plan("sales", "month", "France"),
+            "How much revenue did we generate in Karnataka?",
+            Plan("sales", "month", "Karnataka"),
         ),
-        ("Which country had the most orders?", Plan("orders", "country")),
-        ("Top 5 countries by sales", Plan("sales", "country", limit=5)),
-        ("Rank markets by turnover", Plan("sales", "country")),
+        ("Which state had the most orders?", Plan("orders", "state")),
+        ("Top 5 states by sales", Plan("sales", "state", limit=5)),
+        ("Rank markets by turnover", Plan("sales", "state")),
         ("Number of transactions by day of the week", Plan("orders", "weekday")),
         ("Compare orders by weekday", Plan("orders", "weekday")),
-        ("Units sold by country", Plan("units", "country")),
+        ("Units sold by state", Plan("units", "state")),
         (
-            "How many items did we sell in the UK?",
-            Plan("units", "month", "United Kingdom"),
+            "How many items did we sell in MP?",
+            Plan("units", "month", "Madhya Pradesh"),
         ),
         ("Show quantity by weekday", Plan("units", "weekday")),
         ("Monthly average order value", Plan("aov", "month")),
-        ("Top 3 markets by average basket value", Plan("aov", "country", limit=3)),
+        ("Top 3 markets by average basket value", Plan("aov", "state", limit=3)),
         ("Plot AOV by day of week", Plan("aov", "weekday")),
-        ("Revenue per order in Ireland by month", Plan("aov", "month", "EIRE")),
+        ("Revenue per order in Kerala by month", Plan("aov", "month", "Kerala")),
         (
-            "Sales by weekday in the Netherlands",
-            Plan("sales", "weekday", "Netherlands"),
+            "Sales by weekday in Gujarat",
+            Plan("sales", "weekday", "Gujarat"),
         ),
-        ("Where did we make the most money?", Plan("sales", "country")),
-        ("Show us orders in the US", Plan("orders", "month", "USA")),
+        ("Where did we make the most money?", Plan("sales", "state")),
+        ("Show us orders in Tamil Nadu", Plan("orders", "month", "Tamil Nadu")),
     ],
 )
 def test_question(question, expected):
-    assert plan_question(question, COUNTRIES) == expected
+    assert plan_question(question, STATES) == expected
 
 
 @pytest.mark.parametrize(
@@ -53,14 +53,14 @@ def test_question(question, expected):
     [
         "Predict future revenue",
         "orders in December",
-        "monthly profit",
+        "monthly tax",
         "gross sales in Atlantis",
         "sales by product",
         "orders and gross sales",
-        "monthly sales by country",
-        "sales in UK and France",
+        "monthly sales by state",
+        "sales in Gujarat and Karnataka",
         "select * from orders",
-        "top 100 countries by sales",
+        "top 100 states by sales",
         "weekday",
         "orders by month in 2011",
         "units per order",
@@ -72,82 +72,84 @@ def test_question(question, expected):
 )
 def test_abstain(question):
     with pytest.raises(Unsupported):
-        plan_question(question, COUNTRIES)
+        plan_question(question, STATES)
 
 
 def test_reconcile_snapshot():
     assert (
         sha256(SOURCE.read_bytes()).hexdigest()
-        == "5769832df2f40caf9db3e45dbd78c4f099c3e2dca86895d20c8976204625759d"
+        == "63711b127ffbdfc7055ebe3f8411bd516ca048532ccab03629b4a6b7a87bbc32"
     )
     totals = analyze("Sales by month", 12)["totals"]
     assert totals == {
-        "sales": 10027891.86,
-        "units": 5274128,
-        "orders": 19141,
-        "aov": 523.90,
+        "sales": 431502.0,
+        "units": 5615,
+        "orders": 500,
+        "aov": 863.0,
+        "profit": 23955.0,
     }
-    assert len(COUNTRIES) == 38
+    assert len(STATES) == 19
 
 
-@pytest.mark.parametrize("dimension", ["month", "weekday", "country"])
-@pytest.mark.parametrize("months", [3, 6, 12])
+@pytest.mark.parametrize("dimension", ["month", "weekday", "state"])
+@pytest.mark.parametrize("months", [1, 3, 6, 12])
 def test_grouped_values_reconcile(months, dimension):
     result = analyze(f"orders by {dimension}", months)
-    for key in ["sales", "units", "orders"]:
-        assert sum(Decimal(str(r[key])) for r in result["rows"]) == Decimal(
+    for key in ["sales", "units", "orders", "profit"]:
+        assert sum(Decimal(str(r[key] or 0)) for r in result["rows"]) == Decimal(
             str(result["totals"][key])
         )
     assert len(result["monthly"]) == months
 
 
 def test_independent_market_filter():
-    result = analyze("Monthly sales in France", 6)
+    result = analyze("Monthly sales in Karnataka", 6)
     with SOURCE.open() as f:
         selection = [
             r
             for r in csv.DictReader(f)
-            if r["country"] == "France" and r["order_date"] >= "2011-06-01"
+            if r["state"] == "Karnataka" and r["order_date"] >= "2018-10-01"
         ]
     assert len(selection) == result["totals"]["orders"]
     assert (
-        sum(int(r["gross_pence"]) for r in selection) / 100 == result["totals"]["sales"]
+        sum(int(r["gross_paise"]) for r in selection) / 100 == result["totals"]["sales"]
     )
-    assert "France" not in result["sql"]
-    assert result["parameters"][1] == "France"
+    assert "Karnataka" not in result["sql"]
+    assert result["parameters"][1] == "Karnataka"
 
 
 def test_empty_groups_and_sparse_market():
-    data = analyze("AOV by weekday", 12)
-    assert data["rows"][5] == {
-        "label": "Saturday",
+    data = analyze("AOV by weekday in Tamil Nadu", 12)
+    assert data["rows"][0] == {
+        "label": "Monday",
+        "profit": None,
         "sales": 0,
         "orders": 0,
         "aov": None,
         "units": 0,
     }
-    assert analyze("orders in Brazil", 12)["totals"]["orders"] == 1
+    assert analyze("orders in TN", 12)["totals"]["orders"] == 8
     with pytest.raises(Unsupported, match="No orders"):
-        analyze("sales in Brazil", 3)
+        analyze("sales in Delhi", 1)
 
 
 def test_summary_and_limit():
-    data = analyze("Top 3 countries by revenue", 12)
+    data = analyze("Top 3 states by revenue", 12)
     assert [i["label"] for i in data["rows"]] == [
-        "United Kingdom",
-        "EIRE",
-        "Netherlands",
+        "Madhya Pradesh",
+        "Maharashtra",
+        "Delhi",
     ]
-    assert data["totals"]["orders"] == 19141
-    assert "30.7%" in data["insights"][1]["text"]
-    assert data["rows"][0]["sales"] == 8432599.99
+    assert data["totals"]["orders"] == 500
+    assert "53.4%" in data["insights"][1]["text"]
+    assert data["rows"][0]["sales"] == 105140.0
 
 
 def test_api():
     assert client.get("/api/health").json() == {"status": "ok"}
     response = client.post("/api/analyze", json={"question": "Orders by weekday"})
     assert response.status_code == 200
-    assert response.json()["rows"][3]["orders"] == 4005
+    assert response.json()["rows"][3]["orders"] == 74
     for body in [
         {"question": " "},
         {"question": "sales", "months": 2},
@@ -159,11 +161,58 @@ def test_api():
 
 
 def test_concurrent_requests_have_separate_results():
-    countries = ["Germany", "France", "United Kingdom"] * 4
+    states = ["Rajasthan", "Karnataka", "Madhya Pradesh"] * 4
     with ThreadPoolExecutor(max_workers=4) as pool:
         counts = list(
             pool.map(
-                lambda c: analyze(f"orders in {c}", 12)["totals"]["orders"], countries
+                lambda c: analyze(f"orders in {c}", 12)["totals"]["orders"], states
             )
         )
-    assert counts == [440, 374, 17273] * 4
+    assert counts == [32, 21, 101] * 4
+
+
+def test_profit_by_state():
+    data = analyze("Profit by state", 12)
+    assert data["rows"][0]["label"] == "Maharashtra"
+    assert data["rows"][0]["profit"] == 6176
+    assert data["rows"][-1]["label"] == "Tamil Nadu"
+    assert data["rows"][-1]["profit"] == -2216
+
+
+def test_target_reconciliation():
+    with SOURCE.with_name("targets.csv").open() as stream:
+        rows = list(csv.DictReader(stream))
+    assert len(rows) == 36
+    assert sum(int(r["target_paise"]) for r in rows) == 43590000
+    for month in analyze("monthly sales", 12)["monthly"]:
+        from datetime import datetime
+
+        key = datetime.strptime(month["label"], "%b %Y").strftime("%Y-%m")
+        subset = [r for r in rows if r["month"] == key]
+        assert len(subset) == 3
+        for metric in ["sales", "profit"]:
+            assert sum(int(r[metric + "_paise"]) for r in subset) == month[metric] * 100
+
+
+def test_browser_index_matches_fitted_model():
+    import json
+
+    from scripts.export_model import model
+
+    assert json.loads((SOURCE.parents[1] / "web/src/model.json").read_text()) == model()
+
+
+def test_authentication(monkeypatch):
+    monkeypatch.setenv("LUMA_USER", "analyst")
+    monkeypatch.setenv("LUMA_PASSWORD", "example-only-long-secret")
+    assert client.get("/api/health").status_code == 200
+    assert client.post("/api/analyze", json={"question": "Sales"}).status_code == 401
+    assert client.get("/docs", auth=("analyst", "bad-password")).status_code == 401
+    ok = client.post(
+        "/api/analyze",
+        json={"question": "Sales"},
+        auth=("analyst", "example-only-long-secret"),
+    )
+    assert ok.status_code == 200 and ok.headers["cache-control"] == "no-store"
+    monkeypatch.setenv("LUMA_PASSWORD", "short")
+    assert client.get("/docs").status_code == 503

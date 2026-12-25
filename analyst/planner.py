@@ -11,15 +11,15 @@ class Unsupported(ValueError):
     """The question cannot be answered using the data and operations available."""
 
 
-Metric = Literal["sales", "orders", "units", "aov"]
-Dimension = Literal["month", "country", "weekday"]
+Metric = Literal["sales", "orders", "units", "aov", "profit"]
+Dimension = Literal["month", "state", "weekday"]
 
 
 @dataclass(frozen=True)
 class Plan:
     metric: Metric
     dimension: Dimension
-    country: str | None = None
+    state: str | None = None
     limit: int | None = None
 
 
@@ -51,12 +51,13 @@ METRICS = {
         "unit sales",
         "items",
     ],
+    "profit": ["profit", "profits", "profitability"],
     "aov": [
         "average order value",
         "avg order value",
         "average basket value",
         "aov",
-        "average order size in pounds",
+        "average order size in rupees",
         "average order amount",
         "revenue per order",
         "sales per order",
@@ -65,7 +66,7 @@ METRICS = {
 }
 DIMENSIONS = {
     "month": ["monthly", "month", "months", "over time", "trend", "month by month"],
-    "country": ["countries", "country", "market", "markets", "nations", "where"],
+    "state": ["states", "state", "market", "markets", "where"],
     "weekday": [
         "weekday",
         "weekdays",
@@ -94,7 +95,7 @@ class TopicIndex:
 
 metric_index = TopicIndex(METRICS)
 
-HELP = "Ask for one metric by month, country or weekday. Use the date menu to set the period."
+HELP = "Ask for one metric by month, state or weekday. Use the date menu to set the period."
 # Reject unrecognised qualifiers instead of silently dropping filters.
 FILLER_WORDS = """
 a across all an are as at best between biggest break breakdown bring brought by
@@ -113,26 +114,31 @@ KNOWN = FILLER | set(
 )
 
 
-def plan_question(question: str, countries: tuple[str, ...]) -> Plan:
-    question = re.sub(r"\bUS\b", "USA", question)
+def plan_question(question: str, states: tuple[str, ...]) -> Plan:
+    question = re.sub(r"\b(?:in )?india\b", "", question, flags=re.IGNORECASE)
     text = " ".join(re.findall(r"[a-z0-9]+", question.lower()))
     text = re.sub(r"\b(show|give|tell) us\b", r"\1", text)
-    aliases = {c.lower(): c for c in countries}
+    aliases = {c.lower(): c for c in states}
     aliases.update(
-        {"uk": "United Kingdom", "ireland": "EIRE", "united states": "USA", "us": "USA"}
+        {
+            "mp": "Madhya Pradesh",
+            "tn": "Tamil Nadu",
+            "mh": "Maharashtra",
+            "wb": "West Bengal",
+        }
     )
-    country = None
+    state = None
     for name, canonical in aliases.items():
         if re.search(rf"\b{re.escape(name)}\b", text):
-            if country:
-                raise Unsupported("Ask about one country or compare sales by country.")
-            country = canonical
+            if state:
+                raise Unsupported("Ask about one state or compare sales by state.")
+            state = canonical
             text = re.sub(rf"\b{re.escape(name)}\b", " ", text)
     limit = None
     if match := re.search(r"\btop (\d+)\b", text):
         limit = int(match[1])
-        if not 1 <= limit <= len(countries):
-            raise Unsupported(f"Choose a top count between 1 and {len(countries)}.")
+        if not 1 <= limit <= len(states):
+            raise Unsupported(f"Choose a top count between 1 and {len(states)}.")
         text = text.replace(match[0], " ")
     tokens = set(text.split())
     if tokens - KNOWN:
@@ -147,6 +153,9 @@ def plan_question(question: str, countries: tuple[str, ...]) -> Plan:
         raise Unsupported(HELP)
     if not tokens & {
         "sales",
+        "profit",
+        "profits",
+        "profitability",
         "revenue",
         "turnover",
         "money",
@@ -174,11 +183,9 @@ def plan_question(question: str, countries: tuple[str, ...]) -> Plan:
     if len(dimensions) > 1:
         raise Unsupported(HELP)
     dimension = dimensions[0] if dimensions else "month"
-    if (country and dimension == "country") or (limit and dimension != "country"):
-        raise Unsupported(
-            "Use a top count for countries, or name one country for a trend."
-        )
+    if (state and dimension == "state") or (limit and dimension != "state"):
+        raise Unsupported("Use a top count for states, or name one state for a trend.")
     metric = metric_index.closest(text)
     if metric == "aov" and not tokens & {"aov", "average", "avg", "per"}:
         raise Unsupported(HELP)
-    return Plan(metric, dimension, country, limit)
+    return Plan(metric, dimension, state, limit)

@@ -45,7 +45,7 @@ export function Sparkline({ metric, rows }: { metric: Metric; rows: Row[] }) {
 export function Chart({ data }: { data: Analysis }) {
   const { metric, dimension } = data.plan;
   const color = colors[metric];
-  const horizontal = dimension === "country";
+  const horizontal = dimension === "state";
   const monthly = dimension === "month";
   const numeric = (n: number) => format(metric, n, true);
   const axis = {
@@ -80,7 +80,13 @@ export function Chart({ data }: { data: Analysis }) {
         minTickGap={9}
         tickFormatter={(s: string) => s.slice(0, 3)}
       />
-      <YAxis {...axis} width={63} tickFormatter={numeric} tickCount={5} />
+      <YAxis
+        {...axis}
+        domain={["auto", "auto"]}
+        width={63}
+        tickFormatter={numeric}
+        tickCount={5}
+      />
       {tooltip}
     </>
   );

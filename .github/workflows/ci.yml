@@ -32,6 +32,12 @@ jobs:
         run: |
           uv run --with playwright playwright install --with-deps chromium
           uv run --with playwright python scripts/browser_smoke.py
+      - name: Exercise the standalone public build
+        run: |
+          docker build --target frontend -t luma:frontend .
+          docker run --name luma-site luma:frontend npm run build:site
+          docker cp luma-site:/web/dist-site web/dist-site
+          uv run --with playwright python scripts/browser_smoke.py --static-dir web/dist-site
       - name: Read container logs on failure
         if: failure()
         run: docker logs luma || true
