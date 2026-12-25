@@ -1,5 +1,7 @@
 # Luma · Autonomous AI Data Analyst
 
+[![Verify retail analyst](https://github.com/Mohammedarshath17/autonomous-ai-data-analyst/actions/workflows/ci.yml/badge.svg)](https://github.com/Mohammedarshath17/autonomous-ai-data-analyst/actions/workflows/ci.yml)
+
 Ask a question about a UK retailer's sales and inspect the query behind the answer. Luma combines a local scikit-learn text model with DuckDB, FastAPI and a React dashboard. The first release runs on a laptop without an API key.
 
 ![Luma displaying gross sales by month, four metrics and three findings](docs/dashboard.png)
